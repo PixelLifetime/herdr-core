@@ -1,4 +1,4 @@
-//! Released builds on releases.herdr.dev: the list (`core/latest.json`, or
+//! Released builds on this fork's feed (`RELEASES`, never releases.herdr.dev): the list (`core/latest.json`, or
 //! `core/<version>/manifest.json` for one version) and its checked
 //! downloads. curl, sha256sum/shasum (Windows: its own crypto) and tar do
 //! the work: no HTTP or crypto code in hc for something run this rarely.
@@ -22,15 +22,15 @@ pub struct Target {
     pub sha256: String,
 }
 
+/// This fork's own release feed. `HERDR_RELEASES_URL` (tests, a local feed) wins.
+pub const RELEASES: &str = "https://pixellifetime.github.io/herdr-releases";
+
 fn base() -> String {
-    std::env::var("HERDR_RELEASES_URL")
-        .unwrap_or_else(|_| "https://releases.herdr.dev".into())
-        .trim_end_matches('/')
-        .into()
+    std::env::var("HERDR_RELEASES_URL").unwrap_or_else(|_| RELEASES.into()).trim_end_matches('/').into()
 }
 
 fn unavailable(why: String) -> RpcError {
-    RpcError::new("unavailable", why, "check your connection; the releases are at releases.herdr.dev")
+    RpcError::new("unavailable", why, format!("check your connection; the releases are at {}", base()))
 }
 
 fn curl(url: &str, to: &Path) -> Result<(), RpcError> {
