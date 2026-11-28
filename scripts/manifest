@@ -7,7 +7,8 @@ tests building a fake release):
 {version, generation, notes, targets: {"<os>-<arch>": {url, sha256}}}.
 Version from crates/herdr-core/Cargo.toml, generation from api.rs; the
 notes line from $NOTES, else "herdr-core <version>". URLs under
-$RELEASES_URL (default https://pixellifetime.github.io/herdr-releases)/core/<version>/.
+$RELEASES_URL (default https://pixellifetime.github.io/herdr-releases)/core/<version>/, or
+under $DOWNLOADS when the archives live elsewhere (a GitHub release).
 """
 import hashlib, json, os, pathlib, re, sys
 
@@ -17,11 +18,12 @@ version = re.search(r'^version = "(.+)"', cargo, re.M).group(1)
 api = (root / "crates/herdr-core/src/api.rs").read_text()
 generation = int(re.search(r"pub const GENERATION: u32 = (\d+);", api).group(1))
 base = os.environ.get("RELEASES_URL", "https://pixellifetime.github.io/herdr-releases").rstrip("/")
+downloads = (os.environ.get("DOWNLOADS") or f"{base}/core/{version}").rstrip("/")
 
 targets = {}
 for f in sorted([*pathlib.Path(sys.argv[1]).glob("herdr-core-*.tar.gz"), *pathlib.Path(sys.argv[1]).glob("herdr-core-*.zip")]):
     name = f.name.removeprefix("herdr-core-").removesuffix(".tar.gz").removesuffix(".zip")
-    targets[name] = {"url": f"{base}/core/{version}/{f.name}", "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+    targets[name] = {"url": f"{downloads}/{f.name}", "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
 if not targets:
     sys.exit(f"manifest: no herdr-core-*.tar.gz or .zip in {sys.argv[1]}")
 
