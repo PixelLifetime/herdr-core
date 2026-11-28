@@ -44,7 +44,54 @@ pub(super) fn up_to_date(paths: &Paths, release: &str, human: String) -> Result<
             out.human.push_str(&format!("; older core restarted (pid {}), terminals kept", status["pid"]));
         }
     }
+    restart_others(paths, &this, &mut out);
     Ok(out)
+}
+
+/// Every other session's core beside this one (`<session>.sock` in the same
+/// folder) that runs an older hc restarts too, so they all run this binary.
+/// Terminals are kept. What each did is what was observed afterwards.
+fn restart_others(paths: &Paths, this: &str, out: &mut Out) {
+    let Some(dir) = paths.socket.parent() else { return };
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut others = Vec::new();
+    for path in entries.flatten().map(|e| e.path()) {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let Some(session) = name.strip_suffix(".sock") else { continue };
+        if path == paths.socket || session.contains(".holder") {
+            continue;
+        }
+        let Ok(stream) = crate::platform::connect(&path) else { continue };
+        stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).ok();
+        let Ok(status) = client::call(&stream, "server.status", json!({})) else { continue };
+        let was = format!("hc {}", status["version"].as_str().unwrap_or_default());
+        if !older(&was, this) {
+            continue;
+        }
+        if client::call(&stream, "server.restart", json!({})).is_err() {
+            others.push(json!({"session": session, "was": was, "restarted": false}));
+            continue;
+        }
+        wait_closed(&stream);
+        // Back when it answers again; a core that isn't is reported, never started from here.
+        let back = (0..50).find_map(|_| {
+            let stream = crate::platform::connect(&path).ok();
+            let status = stream.and_then(|s| client::call(&s, "server.status", json!({})).ok());
+            if status.is_none() {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            status
+        });
+        let now = back.as_ref().map(|s| format!("hc {}", s["version"].as_str().unwrap_or_default()));
+        out.human.push_str(&match &now {
+            Some(now) => format!("; {session}: {was} -> {now}, terminals kept"),
+            None => format!("; {session}: restarted from {was}, not answering yet"),
+        });
+        others.push(json!({"session": session, "was": was, "now": now, "restarted": true}));
+    }
+    if !others.is_empty() {
+        out.json["others"] = others.into();
+    }
 }
 
 /// Swaps the binary this hc runs from for `from`, then restarts the core
@@ -97,8 +144,10 @@ pub(super) fn update(paths: &Paths, from: &std::path::Path, force: bool) -> Resu
         status["pid"],
         crate::platform::privacy_upgrade_notice(&dest)
     );
-    Ok(Out {
+    let mut out = Out {
         json: json!({"path": shown, "was": was, "now": now, "restarted": restarted, "pid": status["pid"]}),
         human,
-    })
+    };
+    restart_others(paths, &now, &mut out);
+    Ok(out)
 }

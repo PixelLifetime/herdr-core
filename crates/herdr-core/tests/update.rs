@@ -61,6 +61,71 @@ fn an_up_to_date_binary_restarts_only_an_older_running_core() {
     }
 }
 
+/// A fake core at `path` that answers `server.status` with `running` and, if
+/// asked, restarts: it hangs up and answers again as `after`.
+fn fake_core(
+    path: std::path::PathBuf,
+    running: &'static str,
+    after: Option<&'static str>,
+) -> std::thread::JoinHandle<()> {
+    let listener = UnixListener::bind(&path).unwrap();
+    std::thread::spawn(move || {
+        let answer = |version: &str, restart: bool| {
+            let (mut stream, _) = listener.accept().unwrap();
+            stream.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+            let mut reader = BufReader::new(stream.try_clone().unwrap());
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            assert_eq!(serde_json::from_str::<Value>(&line).unwrap()["method"], "server.status");
+            writeln!(stream, "{}", json!({"id": 1, "result": {"version": version}})).unwrap();
+            line.clear();
+            reader.read_line(&mut line).unwrap();
+            if restart {
+                assert_eq!(serde_json::from_str::<Value>(&line).unwrap()["method"], "server.restart");
+                writeln!(stream, "{}", json!({"id": 1, "result": {}})).unwrap();
+            } else {
+                assert!(line.is_empty(), "must leave {version} running");
+            }
+        };
+        answer(running, after.is_some());
+        if let Some(after) = after {
+            answer(after, false);
+        }
+        drop(listener);
+        std::fs::remove_file(path).unwrap();
+    })
+}
+
+#[test]
+fn an_update_restarts_every_other_sessions_older_core() {
+    let mut s = Session::new();
+    let version = env!("CARGO_PKG_VERSION");
+    std::fs::create_dir_all(s.root.join("core")).unwrap();
+    std::fs::write(
+        s.root.join("core/latest.json"),
+        json!({"version": version, "generation": herdr_core::api::GENERATION, "targets": {}}).to_string(),
+    )
+    .unwrap();
+    s.env.push(("HERDR_RELEASES_URL".into(), format!("file://{}", s.root.display())));
+    let dir = s.socket().parent().unwrap().to_path_buf();
+    std::fs::create_dir_all(&dir).unwrap();
+    // A holder's socket is never asked anything.
+    let holder = UnixListener::bind(dir.join("old.holder.1234abcd.sock")).unwrap();
+    holder.set_nonblocking(true).unwrap();
+    let old = fake_core(dir.join("old.sock"), "0.0.0", Some(version));
+    let current = fake_core(dir.join("current.sock"), version, None);
+    let out = s.json(&["update", "--version", version]);
+    old.join().unwrap();
+    current.join().unwrap();
+    assert!(holder.accept().is_err(), "a holder socket was contacted");
+    assert_eq!(
+        out["others"],
+        json!([{"session": "old", "was": "hc 0.0.0", "now": format!("hc {version}"), "restarted": true}]),
+        "{out}"
+    );
+    assert!(!s.connect_ok(), "this session's core must not start");
+}
+
 #[test]
 fn an_install_in_a_read_only_folder_explains_how_to_update_it() {
     use std::os::unix::fs::PermissionsExt;

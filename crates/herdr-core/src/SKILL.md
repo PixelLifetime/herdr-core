@@ -292,6 +292,8 @@ paths start at your current folder. Prefer explicit paths for remote work.
   terminals you started; `hc ls` includes your user's other live work.
 - `hc update` also restarts an older running core when the installed binary
   is already current. JSON reports `restarted: true`; terminals keep running.
+  It restarts every other session's older core beside it too (each Herdr
+  workspace is a session), listed in JSON `others` with `was` and `now`.
   Managed installs must be updated with their package manager instead, and
   one in a folder you can't write (Unix) the way it was installed.
 - On macOS, privacy requests from terminal programs belong to Herdr Core,
