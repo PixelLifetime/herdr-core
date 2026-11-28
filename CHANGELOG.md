@@ -1,5 +1,13 @@
 # herdr-core changelog
 
+## [1.0.0] - 2026-11-28
+
+The first release of this fork, built on herdr-core 0.1.22.
+
+### New
+- **Updates come from this fork's own releases.** `hc update` and the installer read https://pixellifetime.github.io/herdr-releases and never contact releases.herdr.dev.
+- **`hc update` brings every workspace's core to the new version.** After it replaces the binary, it restarts each other running core that is older (each Herdr workspace has its own), and their terminals keep running.
+
 ## [0.1.22] - 2026-11-22
 
 ### New
