@@ -1,5 +1,19 @@
 # herdr-core changelog
 
+## [1.1.0] - 2026-12-23
+
+Brings in herdr-core 0.1.23; its own entry below has the full list.
+
+### New
+- **Kept terminals bring their program back** after a reboot, a crash or a core stop, if the program tells the terminal how to resume it (OSC 7577).
+- `hc ls` can print a table: `hc ls --format table`.
+
+### Fixed
+- **Terminals no longer inherit the environment of whatever started the core,** such as a Claude Code session's variables.
+- Closing a terminal no longer leaves a full-screen program frozen in the background.
+- Watching a terminal that prints a lot of colored text no longer drops output.
+- The README and docs install and update from this fork's own releases.
+
 ## [1.0.0] - 2026-11-28
 
 The first release of this fork, built on herdr-core 0.1.22.
