@@ -7,20 +7,14 @@ Core draws nothing. Use it from your shell, an agent, or your own app.
 
 ## Install
 
-Linux and macOS:
+This is a fork of herdr-core with its own releases. It is released for Linux x86_64:
 
 ```sh
-curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+curl -fsSL https://pixellifetime.github.io/herdr-releases/core/install.sh | sh
 ```
 
-Windows (PowerShell):
-
-```powershell
-powershell -c "irm https://releases.herdr.dev/core/install.ps1 | iex"
-```
-
-Builds are available for Linux and macOS on x86_64 and aarch64, and Windows on x86_64.
-Linux builds are static. On Windows, templates and quoted shell commands need `sh` on PATH, such as Git for Windows provides.
+The build is static. Other systems can [build from source](#build-from-source).
+On Windows, templates and quoted shell commands need `sh` on PATH, such as Git for Windows provides.
 
 Run `hc update` to update. Running terminals keep running.
 When a command or app starts a stopped core, Linux and macOS load exports from
