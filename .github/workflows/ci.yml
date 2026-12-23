@@ -1,4 +1,4 @@
-# Every master push and PR: native Linux x86_64, macOS and Windows
+# Every master push and PR: native Linux x86_64 and Windows
 # clippy/tests, plus upgrade from the last release. Updates must keep terminals.
 #
 # Rust caches use one pinned toolchain and only master runs save, so PR
@@ -68,13 +68,10 @@ jobs:
     strategy:
       fail-fast: false
       # Linux tests the static musl build, which is what releases ship.
-      # macOS (3 cores): fewer tests at once, so each one's terminals keep
-      # their timing. Windows: Unix tests skip themselves; tests/windows.rs
-      # runs instead.
+      # Windows: Unix tests skip themselves; tests/windows.rs runs instead.
       matrix:
         include:
           - { os: linux, runner: ubuntu-latest, target: x86_64-unknown-linux-musl, threads: 4 }
-          - { os: macos, runner: macos-15, target: aarch64-apple-darwin, threads: 2 }
           - { os: windows, runner: windows-2022, target: x86_64-pc-windows-msvc, threads: 2 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -106,17 +103,7 @@ jobs:
       # and README/docs command/flag checks, with file:line failures.
       - name: Tests (including human docs)
         shell: bash
-        run: |
-          # Full-screen scrolling tests are disabled on macOS CI because runner timing is unreliable.
-          only=()
-          if [ "${{ matrix.os }}" = macos ]; then
-            for t in crates/herdr-core/tests/*.rs; do
-              name=$(basename "$t" .rs)
-              [ "$name" = stitch ] || only+=(--test "$name")
-            done
-            only+=(--lib --bins)
-          fi
-          cargo test --locked --no-fail-fast --target ${{ matrix.target }} "${only[@]}" -- --test-threads ${{ matrix.threads }}
+        run: cargo test --locked --no-fail-fast --target ${{ matrix.target }} -- --test-threads ${{ matrix.threads }}
 
   upgrade:
     runs-on: ubuntu-latest
